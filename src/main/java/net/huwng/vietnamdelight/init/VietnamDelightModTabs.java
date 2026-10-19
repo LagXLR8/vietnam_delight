@@ -32,11 +32,9 @@ public class VietnamDelightModTabs {
 				tabData.accept(VietnamDelightModBlocks.STAR_LANTERN.get().asItem());
 				tabData.accept(VietnamDelightModItems.SKY_LANTERN.get());
 				tabData.accept(VietnamDelightModItems.CANDLE_HOLDER.get());
-				tabData.accept(VietnamDelightModItems.PURIFYING_CANDLE.get());
 				tabData.accept(VietnamDelightModItems.RAGE_CANDLE.get());
 				tabData.accept(VietnamDelightModItems.ARID_CANDLE.get());
 				tabData.accept(VietnamDelightModItems.SUNBURST_CANDLE.get());
-				tabData.accept(VietnamDelightModItems.PHANTASM_CANDLE.get());
 				tabData.accept(VietnamDelightModItems.MARIGOLD.get());
 				tabData.accept(VietnamDelightModItems.MARIGOLD_BUSH.get());
 				tabData.accept(VietnamDelightModBlocks.HIBISCUS_FLOWER.get().asItem());

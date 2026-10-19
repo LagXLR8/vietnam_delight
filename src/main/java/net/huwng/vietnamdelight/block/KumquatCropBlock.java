@@ -7,6 +7,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -48,6 +49,18 @@ public class KumquatCropBlock extends BaseCropBlock {
     }
 
     @Override
+    public boolean isRandomlyTicking(BlockState state) {
+        // Luôn nhận random tick (kể cả khi đã đạt max age 4) để tiếp tục biến đổi thành KumquatBush
+        return true;
+    }
+
+    @Override
+    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state, boolean isClient) {
+        // Cho phép dùng bonemeal ở age 4 để lập tức lớn thành KumquatBush
+        return true;
+    }
+
+    @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!level.isAreaLoaded(pos, 1)) return;
         if (level.getRawBrightness(pos, 0) < 9) return;
@@ -55,9 +68,9 @@ public class KumquatCropBlock extends BaseCropBlock {
         float speed = getGrowthSpeed(level, pos);
         if (random.nextInt((int) (25.0F / speed) + 1) == 0) {
             if (age < getMaxAge()) {
-                level.setBlock(pos, withAge(age + 1), 2);
+                level.setBlock(pos, withAge(age + 1), 3);
             } else {
-                level.setBlock(pos, VietnamDelightModBlocks.KUMQUAT_BUSH.get().defaultBlockState(), 2);
+                level.setBlock(pos, VietnamDelightModBlocks.KUMQUAT_BUSH.get().defaultBlockState(), 3);
             }
         }
     }
@@ -66,9 +79,9 @@ public class KumquatCropBlock extends BaseCropBlock {
     public void performBonemeal(ServerLevel level, RandomSource random, BlockPos pos, BlockState state) {
         int age = getAge(state);
         if (age < getMaxAge()) {
-            level.setBlock(pos, withAge(age + 1), 2);
+            level.setBlock(pos, withAge(age + 1), 3);
         } else {
-            level.setBlock(pos, VietnamDelightModBlocks.KUMQUAT_BUSH.get().defaultBlockState(), 2);
+            level.setBlock(pos, VietnamDelightModBlocks.KUMQUAT_BUSH.get().defaultBlockState(), 3);
         }
     }
 

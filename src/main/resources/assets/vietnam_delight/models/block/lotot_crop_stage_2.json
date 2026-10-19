@@ -2,7 +2,7 @@
   "parent": "block/cross",
   "render_type": "cutout",
   "textures": {
-    "cross": "vietnam_delight:block/lotot_state_2",
-    "particle": "vietnam_delight:block/lotot_state_0"
+    "cross": "vietnam_delight:block/lolot_stage_2",
+    "particle": "vietnam_delight:block/lolot_stage_2"
   }
 }

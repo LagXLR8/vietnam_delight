@@ -100,16 +100,12 @@ public class CandleHolderBlock extends Block implements SimpleWaterloggedBlock {
     }
 
     private static Block getHolderForCandle(net.minecraft.world.item.Item item) {
-        if (item == VietnamDelightModItems.PURIFYING_CANDLE.get()) {
-            return VietnamDelightModBlocks.PURIFYING_CANDLE_HOLDER.get();
-        } else if (item == VietnamDelightModItems.RAGE_CANDLE.get()) {
+        if (item == VietnamDelightModItems.RAGE_CANDLE.get()) {
             return VietnamDelightModBlocks.RAGE_CANDLE_HOLDER.get();
         } else if (item == VietnamDelightModItems.ARID_CANDLE.get()) {
             return VietnamDelightModBlocks.ARID_CANDLE_HOLDER.get();
         } else if (item == VietnamDelightModItems.SUNBURST_CANDLE.get()) {
             return VietnamDelightModBlocks.SUNBURST_CANDLE_HOLDER.get();
-        } else if (item == VietnamDelightModItems.PHANTASM_CANDLE.get()) {
-            return VietnamDelightModBlocks.PHANTASM_CANDLE_HOLDER.get();
         }
         return null;
     }

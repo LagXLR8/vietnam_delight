@@ -420,11 +420,12 @@ public class VietnamDelightModItems {
 	public static final RegistryObject<Item> CERAMIC_TILES_WALL = block(VietnamDelightModBlocks.CERAMIC_TILES_WALL);
 	public static final RegistryObject<Item> CANDLE_HOLDER = REGISTRY.register("candle_holder",
 			() -> new BlockItem(VietnamDelightModBlocks.CANDLE_HOLDER.get(), new Item.Properties().stacksTo(16)));
-	public static final RegistryObject<Item> PURIFYING_CANDLE = block(VietnamDelightModBlocks.PURIFYING_CANDLE);
-	public static final RegistryObject<Item> RAGE_CANDLE = block(VietnamDelightModBlocks.RAGE_CANDLE);
-	public static final RegistryObject<Item> ARID_CANDLE = block(VietnamDelightModBlocks.ARID_CANDLE);
-	public static final RegistryObject<Item> SUNBURST_CANDLE = block(VietnamDelightModBlocks.SUNBURST_CANDLE);
-	public static final RegistryObject<Item> PHANTASM_CANDLE = block(VietnamDelightModBlocks.PHANTASM_CANDLE);
+	public static final RegistryObject<Item> RAGE_CANDLE = REGISTRY.register("rage_candle",
+			() -> new BlockItem(VietnamDelightModBlocks.RAGE_CANDLE.get(), new Item.Properties().stacksTo(1)));
+	public static final RegistryObject<Item> ARID_CANDLE = REGISTRY.register("arid_candle",
+			() -> new BlockItem(VietnamDelightModBlocks.ARID_CANDLE.get(), new Item.Properties().stacksTo(1)));
+	public static final RegistryObject<Item> SUNBURST_CANDLE = REGISTRY.register("sunburst_candle",
+			() -> new BlockItem(VietnamDelightModBlocks.SUNBURST_CANDLE.get(), new Item.Properties().stacksTo(1)));
 	public static final RegistryObject<Item> MARIGOLD = block(VietnamDelightModBlocks.MARIGOLD);
 	public static final RegistryObject<Item> MARIGOLD_BUSH = doubleBlock(VietnamDelightModBlocks.MARIGOLD_BUSH);
 	public static final RegistryObject<Item> HIBISCUS_FLOWER = REGISTRY.register("hibiscus_flower",

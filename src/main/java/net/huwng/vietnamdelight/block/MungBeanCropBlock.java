@@ -47,15 +47,21 @@ public class MungBeanCropBlock extends BaseCropBlock {
         return new ItemStack(VietnamDelightModItems.MUNG_BEANS.get());
     }
 
-
     @Override
     public List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
         List<ItemStack> drops = new java.util.ArrayList<>();
+        int age = getAge(state);
+        RandomSource random = builder.getLevel().random;
+        if (age == 1) {
+            // Stage 1 thu hoạch ra giá đỗ (Bean Sprouts)
+            drops.add(new ItemStack(VietnamDelightModItems.BEAN_SPROUTS.get(), 1 + random.nextInt(3)));
+            return drops;
+        }
         drops.add(getSeedStack());
         if (isMaxAge(state)) {
-            if (builder.getLevel().random.nextFloat() < 0.5f) drops.add(getSeedStack());
+            if (random.nextFloat() < 0.5f) drops.add(getSeedStack());
             drops.add(new ItemStack(VietnamDelightModItems.MUNG_BEANS.get(),
-                1 + builder.getLevel().random.nextInt(3)));
+                1 + random.nextInt(3)));
         }
         return drops;
     }

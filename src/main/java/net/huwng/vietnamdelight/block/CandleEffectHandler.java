@@ -26,22 +26,15 @@ import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.item.ItemTossEvent;
-import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
-import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import net.huwng.vietnamdelight.VietnamDelightMod;
-import net.huwng.vietnamdelight.init.VietnamDelightModMobEffects;
+import net.huwng.vietnamdelight.init.VietnamDelightModBlocks;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,9 +45,8 @@ public class CandleEffectHandler {
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, CandleType>> ACTIVE_CANDLES = new ConcurrentHashMap<>();
 
-    // Phantasm tracking
-    private static final Map<UUID, Integer> PHANTASM_PROGRESS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> PHANTASM_LAST_SEEN = new ConcurrentHashMap<>();
+    // Candle Burn Lifespan tracking (10 min = 12,000 ticks standalone, 20 min = 24,000 ticks with holder)
+    private static final Map<ResourceKey<Level>, Map<BlockPos, Integer>> CANDLE_BURN_TICKS = new ConcurrentHashMap<>();
 
     // Arid Candle tracking
     public static class AridState {
@@ -63,6 +55,8 @@ public class CandleEffectHandler {
         public boolean hasActiveCooker = false;
     }
     private static final Map<BlockPos, AridState> ARID_STATES = new ConcurrentHashMap<>();
+    // Non-stacking cooldown per player for Arid heal (at most once every 20s / 400 ticks)
+    private static final Map<UUID, Long> ARID_LAST_HEAL = new ConcurrentHashMap<>();
 
     // Sunburst Candle tracking
     public static class SunburstState {
@@ -84,6 +78,15 @@ public class CandleEffectHandler {
         }
         ARID_STATES.remove(pos);
         SUNBURST_STATES.remove(pos);
+
+        // If the block at pos is no longer any candle or candle holder, clear burn progress
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof BaseCustomCandleBlock) && !(state.getBlock() instanceof BaseCandleHolderBlock)) {
+            Map<BlockPos, Integer> burnMap = CANDLE_BURN_TICKS.get(level.dimension());
+            if (burnMap != null) {
+                burnMap.remove(pos);
+            }
+        }
     }
 
     public static boolean isNearLitCandle(Level level, double x, double y, double z, CandleType type, double radius) {
@@ -121,27 +124,43 @@ public class CandleEffectHandler {
         }
 
         CandleType type = null;
+        boolean inHolder = false;
         if (block instanceof BaseCustomCandleBlock candle) {
             type = candle.getCandleType();
+            inHolder = false;
         } else if (block instanceof BaseCandleHolderBlock holder) {
             type = holder.getCandleType();
+            inHolder = true;
         }
         if (type == null) return;
+
+        // Burn lifespan check: 10 mins (12,000 ticks) standalone vs 20 mins (24,000 ticks) in holder
+        int maxBurnTicks = inHolder ? 24000 : 12000;
+        Map<BlockPos, Integer> burnMap = CANDLE_BURN_TICKS.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
+        int currentBurn = burnMap.getOrDefault(pos, 0) + 10;
+        burnMap.put(pos, currentBurn);
+
+        if (currentBurn >= maxBurnTicks) {
+            burnMap.remove(pos);
+            unregisterCandle(level, pos);
+            level.playSound(null, pos, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 10, 0.1D, 0.1D, 0.1D, 0.05D);
+            if (inHolder) {
+                boolean waterlogged = state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED);
+                level.setBlock(pos, VietnamDelightModBlocks.CANDLE_HOLDER.get().defaultBlockState()
+                        .setValue(CandleHolderBlock.WATERLOGGED, waterlogged), 3);
+            } else {
+                level.removeBlock(pos, false);
+            }
+            return;
+        }
 
         registerCandle(level, pos, type);
         AABB aabb = new AABB(pos).inflate(EFFECT_RADIUS);
 
         switch (type) {
-            case PURIFYING -> {
-                List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, aabb);
-                for (LivingEntity e : entities) {
-                    if (!e.getActiveEffects().isEmpty()) {
-                        e.removeAllEffects();
-                    }
-                }
-            }
             case RAGE -> {
-                // Handled via LivingHurtEvent
+                // Handled via LivingHurtEvent (non-stacking boolean check)
             }
             case ARID -> {
                 AridState arid = ARID_STATES.computeIfAbsent(pos.immutable(), k -> new AridState());
@@ -153,16 +172,22 @@ public class CandleEffectHandler {
                     arid.hasActiveCooker = hasActiveCookerNearby(level, pos, EFFECT_RADIUS);
                 }
 
-                // 1. Every 20s (400 ticks): if active cooker present, heal 1 heart (2.0F) and add 1 drumstick (2 food)
+                // 1. Every 20s (400 ticks): if active cooker present, heal 1 heart (2.0F) and add 1 drumstick (2 food).
+                // Uses a per-player cooldown so multiple Arid candles cannot stack or multiply healing!
                 if (arid.healTimer >= 400) {
                     arid.healTimer = 0;
                     if (arid.hasActiveCooker) {
+                        long currentTick = level.getGameTime();
                         List<Player> players = level.getEntitiesOfClass(Player.class, aabb);
                         for (Player p : players) {
                             if (p.isAlive()) {
-                                p.heal(2.0F); // 1 heart
-                                p.getFoodData().eat(2, 0.4F); // 1 drumstick (2 hunger points)
-                                level.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.5F, 1.2F);
+                                long lastHeal = ARID_LAST_HEAL.getOrDefault(p.getUUID(), -400L);
+                                if (currentTick - lastHeal >= 400L) {
+                                    ARID_LAST_HEAL.put(p.getUUID(), currentTick);
+                                    p.heal(2.0F); // 1 heart
+                                    p.getFoodData().eat(2, 0.4F); // 1 drumstick (2 hunger points)
+                                    level.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.5F, 1.2F);
+                                }
                             }
                         }
                     }
@@ -184,6 +209,14 @@ public class CandleEffectHandler {
                 }
             }
             case SUNBURST -> {
+                // Purifying property: continuously cleanse all mob effects from entities within radius
+                List<LivingEntity> cleanseEntities = level.getEntitiesOfClass(LivingEntity.class, aabb);
+                for (LivingEntity e : cleanseEntities) {
+                    if (!e.getActiveEffects().isEmpty()) {
+                        e.removeAllEffects();
+                    }
+                }
+
                 SunburstState sunburst = SUNBURST_STATES.computeIfAbsent(pos.immutable(), k -> new SunburstState());
 
                 if (sunburst.weaknessCooldown > 0) {
@@ -236,34 +269,6 @@ public class CandleEffectHandler {
                     }
                 }
             }
-            case PHANTASM -> {
-                // Extinguish if daytime
-                if (!isNight(level)) {
-                    AbstractCandleBlock.extinguish(null, state, level, pos);
-                    unregisterCandle(level, pos);
-                    return;
-                }
-
-                // Players in light area gain progress towards ghost state
-                List<Player> players = level.getEntitiesOfClass(Player.class, aabb);
-                long now = System.currentTimeMillis();
-                for (Player p : players) {
-                    if (p.hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-                        continue; // Already a ghost, no accumulation
-                    }
-                    UUID id = p.getUUID();
-                    PHANTASM_LAST_SEEN.put(id, now);
-                    int currentTicks = PHANTASM_PROGRESS.getOrDefault(id, 0) + 10;
-
-                    if (currentTicks >= 400) { // 20 seconds!
-                        PHANTASM_PROGRESS.remove(id);
-                        PHANTASM_LAST_SEEN.remove(id);
-                        p.addEffect(new MobEffectInstance(VietnamDelightModMobEffects.PHANTASM.get(), 600, 0, false, false, true));
-                    } else {
-                        PHANTASM_PROGRESS.put(id, currentTicks);
-                    }
-                }
-            }
         }
     }
 
@@ -307,20 +312,14 @@ public class CandleEffectHandler {
         LivingEntity target = event.getEntity();
         Level level = target.level();
 
-        // 1. Phantasm Ghost immunity: ghost cannot be harmed
-        if (target.hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-            return;
-        }
-
-        // 2. Arid Candle: double fire damage in light area
+        // 1. Arid Candle: double fire damage in light area
         if (event.getSource().is(DamageTypeTags.IS_FIRE)) {
             if (isNearLitCandle(level, target.getX(), target.getY(), target.getZ(), CandleType.ARID, EFFECT_RADIUS)) {
                 event.setAmount(event.getAmount() * 2.0F);
             }
         }
 
-        // 3. Rage Candle: +25% attack damage dealt, +10% damage taken
+        // 2. Rage Candle: +25% attack damage dealt, +10% damage taken (non-stacking)
         if (event.getSource().getEntity() instanceof LivingEntity attacker) {
             if (isNearLitCandle(level, attacker.getX(), attacker.getY(), attacker.getZ(), CandleType.RAGE, EFFECT_RADIUS)) {
                 event.setAmount(event.getAmount() * 1.25F);
@@ -334,8 +333,8 @@ public class CandleEffectHandler {
     @SubscribeEvent
     public static void onMobEffectApplicable(MobEffectEvent.Applicable event) {
         LivingEntity entity = event.getEntity();
-        // Purifying Candle: cannot receive any effect (good or bad)
-        if (isNearLitCandle(entity.level(), entity.getX(), entity.getY(), entity.getZ(), CandleType.PURIFYING, EFFECT_RADIUS)) {
+        // Sunburst Candle (inherited from Purifying Candle): cannot receive any mob effect (good or bad)
+        if (isNearLitCandle(entity.level(), entity.getX(), entity.getY(), entity.getZ(), CandleType.SUNBURST, EFFECT_RADIUS)) {
             event.setResult(Event.Result.DENY);
         }
     }
@@ -359,98 +358,6 @@ public class CandleEffectHandler {
                     event.setResult(Event.Result.DENY);
                     event.setCanceled(true);
                 }
-            }
-        }
-    }
-
-    // ==========================================
-    // PHANTASM GHOST NON-INTERACTION RULES
-    // ==========================================
-
-    @SubscribeEvent
-    public static void onAttackEntity(AttackEntityEvent event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onBlockBreak(BlockEvent.BreakEvent event) {
-        if (event.getPlayer().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
-        if (event.getEntity() instanceof Player player && player.hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onItemPickup(EntityItemPickupEvent event) {
-        if (event.getEntity().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onItemToss(ItemTossEvent event) {
-        if (event.getPlayer().hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onMobTarget(LivingChangeTargetEvent event) {
-        if (event.getNewTarget() instanceof Player player && player.hasEffect(VietnamDelightModMobEffects.PHANTASM.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        if (PHANTASM_PROGRESS.isEmpty()) return;
-
-        // Clean up or decay phantasm progress for players no longer standing in candle light
-        long now = System.currentTimeMillis();
-        for (UUID id : new ArrayList<>(PHANTASM_PROGRESS.keySet())) {
-            Long lastSeen = PHANTASM_LAST_SEEN.get(id);
-            if (lastSeen == null || (now - lastSeen) > 1500) {
-                PHANTASM_PROGRESS.computeIfPresent(id, (k, val) -> {
-                    int next = val - 5;
-                    return next <= 0 ? null : next;
-                });
             }
         }
     }

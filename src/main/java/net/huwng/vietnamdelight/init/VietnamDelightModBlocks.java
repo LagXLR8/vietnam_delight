@@ -87,7 +87,7 @@ import net.huwng.vietnamdelight.block.NipaFruitBlock;
 import net.huwng.vietnamdelight.block.NipaFrondSidesBlock;
 import net.huwng.vietnamdelight.block.NipaFrondPostBlock;
 import net.huwng.vietnamdelight.block.NipaFrondBlock;
-import net.huwng.vietnamdelight.block.MungBeansCropBlock;
+import net.huwng.vietnamdelight.block.MungBeanCropBlock;
 import net.huwng.vietnamdelight.block.MungBeansBagBlock;
 import net.huwng.vietnamdelight.block.MuddyNipaRootsBlock;
 import net.huwng.vietnamdelight.block.LotusStemBlock;
@@ -293,7 +293,7 @@ public class VietnamDelightModBlocks {
 	public static final RegistryObject<Block> BANYAN_SAPLING = REGISTRY.register("banyan_sapling", () -> new BanyanSaplingBlock());
 	public static final RegistryObject<Block> BANYAN_FLOWER = REGISTRY.register("banyan_flower", () -> new BanyanFlowerBlock());
 	public static final RegistryObject<Block> WILD_MUNG_BEAN = REGISTRY.register("wild_mung_bean", () -> new WildMungBeanBlock());
-	public static final RegistryObject<Block> MUNG_BEANS_CROP = REGISTRY.register("mung_beans_crop", () -> new MungBeansCropBlock());
+	public static final RegistryObject<Block> MUNG_BEANS_CROP = REGISTRY.register("mung_beans_crop", () -> new MungBeanCropBlock());
 	public static final RegistryObject<Block> MUNG_BEANS_BAG = REGISTRY.register("mung_beans_bag", () -> new MungBeansBagBlock());
 	public static final RegistryObject<Block> LOTUS_SEEDS_BAG = REGISTRY.register("lotus_seeds_bag", () -> new LotusSeedsBagBlock());
 	public static final RegistryObject<Block> BEAN_SPROUTS_BAG = REGISTRY.register("bean_sprouts_bag", () -> new BeanSproutsBagBlock());
@@ -550,10 +550,6 @@ public class VietnamDelightModBlocks {
 			() -> new net.huwng.vietnamdelight.block.CeramicTilesWallBlock());
 	public static final RegistryObject<Block> CANDLE_HOLDER = REGISTRY.register("candle_holder",
 			() -> new net.huwng.vietnamdelight.block.CandleHolderBlock());
-	public static final RegistryObject<Block> PURIFYING_CANDLE = REGISTRY.register("purifying_candle",
-			() -> new net.huwng.vietnamdelight.block.PurifyingCandleBlock());
-	public static final RegistryObject<Block> PURIFYING_CANDLE_HOLDER = REGISTRY.register("purifying_candle_holder",
-			() -> new net.huwng.vietnamdelight.block.PurifyingCandleHolderBlock());
 	public static final RegistryObject<Block> RAGE_CANDLE = REGISTRY.register("rage_candle",
 			() -> new net.huwng.vietnamdelight.block.RageCandleBlock());
 	public static final RegistryObject<Block> RAGE_CANDLE_HOLDER = REGISTRY.register("rage_candle_holder",
@@ -566,10 +562,6 @@ public class VietnamDelightModBlocks {
 			() -> new net.huwng.vietnamdelight.block.SunburstCandleBlock());
 	public static final RegistryObject<Block> SUNBURST_CANDLE_HOLDER = REGISTRY.register("sunburst_candle_holder",
 			() -> new net.huwng.vietnamdelight.block.SunburstCandleHolderBlock());
-	public static final RegistryObject<Block> PHANTASM_CANDLE = REGISTRY.register("phantasm_candle",
-			() -> new net.huwng.vietnamdelight.block.PhantasmCandleBlock());
-	public static final RegistryObject<Block> PHANTASM_CANDLE_HOLDER = REGISTRY.register("phantasm_candle_holder",
-			() -> new net.huwng.vietnamdelight.block.PhantasmCandleHolderBlock());
 	public static final RegistryObject<Block> MARIGOLD = REGISTRY.register("marigold",
 			() -> new net.huwng.vietnamdelight.block.MarigoldBlock());
 	public static final RegistryObject<Block> POTTED_MARIGOLD = REGISTRY.register("potted_marigold",

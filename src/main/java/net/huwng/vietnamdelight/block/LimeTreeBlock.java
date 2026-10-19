@@ -110,7 +110,8 @@ public class LimeTreeBlock extends Block implements BonemealableBlock {
                blockBelow == Blocks.DIRT ||
                blockBelow == Blocks.COARSE_DIRT ||
                blockBelow == Blocks.PODZOL ||
-               blockBelow == Blocks.FARMLAND;
+               blockBelow == Blocks.FARMLAND ||
+               blockBelow instanceof vectorwing.farmersdelight.common.block.RichSoilFarmlandBlock;
     }
 
     @Override
